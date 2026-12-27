@@ -2,7 +2,13 @@
 
 A small original kart racer you play in the browser.
 
-Type your name, pick a kart, choose how tough the bots are, and race three laps. Hold Shift to drift and let go for a boost. Crates on the track give you a boost, a rocket, oil, or a shield.
+Type your name, pick a kart and a track, choose how tough the bots are, and race three laps. Hold Shift to drift and let go for a boost. Crates on the track give you a boost, a rocket, oil, or a shield.
+
+## Tracks
+
+- Meadow — wide and easy
+- Switchback — tight bends
+- Lakeside — long straights, then a kink
 
 ## Karts
 
@@ -17,6 +23,6 @@ The other racers are Bumper, Honk, Ziggy, Pogo, Gizmo, and Beep.
 
 ## Controls
 
-W gas, S brake, A and D steer, Shift drift, Space item.
+W gas, S brake, A and D steer, Shift drift, Space item. Music can be turned off from the menu.
 
-The driving code, track, and roster in `src/` were written for this project. This is not a copy of another game.
+The driving code, tracks, and roster in `src/` were written for this project. This is not a copy of another game.

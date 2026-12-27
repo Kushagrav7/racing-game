@@ -104,6 +104,7 @@ export interface Race {
   time: number;
   countdown: number;
   difficulty: Difficulty;
+  courseId: string;
   over: boolean;
 }
 
@@ -133,34 +134,108 @@ export function angDelta(from: number, to: number): number {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
-/** Closed ash circuit. yaw 0 faces world −Z; +yaw turns the nose left. */
-export function sample(u: number): TrackPoint {
-  const t = wrap01(u) * Math.PI * 2;
-  const x = Math.cos(t) * 84 + Math.cos(t * 2) * 16;
-  const z = Math.sin(t) * 50 + Math.sin(t * 3) * 11;
-  const dt = 0.002;
-  const t2 = t + dt;
-  const x2 = Math.cos(t2) * 84 + Math.cos(t2 * 2) * 16;
-  const z2 = Math.sin(t2) * 50 + Math.sin(t2 * 3) * 11;
-  let tx = x2 - x;
-  let tz = z2 - z;
-  const len = Math.hypot(tx, tz) || 1;
-  tx /= len;
-  tz /= len;
-  const yaw = Math.atan2(-tx, -tz);
-  return { x, z, tx, tz, yaw, rx: Math.cos(yaw), rz: -Math.sin(yaw) };
+/** Closed circuits. yaw 0 faces world −Z; +yaw turns the nose left. */
+export interface Course {
+  id: string;
+  name: string;
+  blurb: string;
+  points: TrackPoint[];
+  sample: (u: number) => TrackPoint;
+  boosts: Array<[number, number]>;
 }
 
-export const TRACK: TrackPoint[] = Array.from({ length: N }, (_, i) => sample(i / N));
+function courseFrom(
+  id: string,
+  name: string,
+  blurb: string,
+  shape: (t: number) => { x: number; z: number },
+  boosts: Array<[number, number]>,
+): Course {
+  const sample = (u: number): TrackPoint => {
+    const t = wrap01(u) * Math.PI * 2;
+    const { x, z } = shape(t);
+    const { x: x2, z: z2 } = shape(t + 0.002);
+    let tx = x2 - x;
+    let tz = z2 - z;
+    const len = Math.hypot(tx, tz) || 1;
+    tx /= len;
+    tz /= len;
+    const yaw = Math.atan2(-tx, -tz);
+    return { x, z, tx, tz, yaw, rx: Math.cos(yaw), rz: -Math.sin(yaw) };
+  };
+  return {
+    id,
+    name,
+    blurb,
+    sample,
+    boosts,
+    points: Array.from({ length: N }, (_, i) => sample(i / N)),
+  };
+}
 
-function nearest(x: number, z: number, hint: number): { u: number; p: TrackPoint; dist2: number } {
-  const i0 = Math.round(wrap01(hint) * N) % N;
+export const COURSES: Course[] = [
+  courseFrom(
+    "meadow",
+    "Meadow",
+    "Wide and easy. Best first race.",
+    (t) => ({
+      x: Math.cos(t) * 84 + Math.cos(t * 2) * 16,
+      z: Math.sin(t) * 50 + Math.sin(t * 3) * 11,
+    }),
+    [
+      [0.2, 0.25],
+      [0.7, 0.75],
+    ],
+  ),
+  courseFrom(
+    "switchback",
+    "Switchback",
+    "Tight bends. Drift or you slide wide.",
+    (t) => ({
+      x: Math.cos(t) * 72 + Math.cos(t * 3) * 18,
+      z: Math.sin(t) * 64 + Math.sin(t * 2) * 14,
+    }),
+    [
+      [0.12, 0.17],
+      [0.48, 0.53],
+      [0.78, 0.83],
+    ],
+  ),
+  courseFrom(
+    "lakeside",
+    "Lakeside",
+    "Long straights, then one fast kink.",
+    (t) => ({
+      x: Math.cos(t) * 100 + Math.sin(t * 2) * 8,
+      z: Math.sin(t) * 40 + Math.cos(t * 2) * 16,
+    }),
+    [
+      [0.33, 0.4],
+      [0.62, 0.68],
+    ],
+  ),
+];
+
+export function courseById(id: string): Course {
+  return COURSES.find((c) => c.id === id) ?? COURSES[0];
+}
+
+export function sample(u: number): TrackPoint {
+  return COURSES[0].sample(u);
+}
+
+export const TRACK: TrackPoint[] = COURSES[0].points;
+
+function nearest(course: Course, x: number, z: number, hint: number): { u: number; p: TrackPoint; dist2: number } {
+  const points = course.points;
+  const n = points.length;
+  const i0 = Math.round(wrap01(hint) * n) % n;
   let bestI = i0;
   let bestD = Infinity;
   const scan = (from: number, to: number) => {
     for (let k = from; k <= to; k++) {
-      const i = (i0 + k + N * 8) % N;
-      const p = TRACK[i];
+      const i = (i0 + k + n * 8) % n;
+      const p = points[i];
       const d = (p.x - x) ** 2 + (p.z - z) ** 2;
       if (d < bestD) {
         bestD = d;
@@ -169,8 +244,8 @@ function nearest(x: number, z: number, hint: number): { u: number; p: TrackPoint
     }
   };
   scan(-16, 42);
-  if (bestD > 144) scan(-N / 2, N / 2);
-  return { u: bestI / N, p: TRACK[bestI], dist2: bestD };
+  if (bestD > 144) scan(-n / 2, n / 2);
+  return { u: bestI / n, p: points[bestI], dist2: bestD };
 }
 
 function forwardOf(yaw: number): { fx: number; fz: number } {
@@ -186,7 +261,8 @@ const GRID = [
   { lat: 2.3, du: -0.03 },
 ];
 
-export function createRace(playerId: string, difficulty: Difficulty, playerName = "You"): Race {
+export function createRace(playerId: string, difficulty: Difficulty, playerName = "You", trackId = "meadow"): Race {
+  const course = courseById(trackId);
   const player = DRIVERS.find((d) => d.id === playerId) ?? DRIVERS[0];
   const others = DRIVERS.filter((d) => d.id !== player.id);
   const order = [others[0], player, others[1], others[2], others[3], others[4]];
@@ -203,7 +279,7 @@ export function createRace(playerId: string, difficulty: Difficulty, playerName 
   const racers: Racer[] = order.map((d, i) => {
     const g = GRID[i];
     const u = wrap01(0.035 + g.du);
-    const p = sample(u);
+    const p = course.sample(u);
     const isPlayer = d.id === player.id;
     return {
       id: d.id,
@@ -240,6 +316,7 @@ export function createRace(playerId: string, difficulty: Difficulty, playerName 
     time: 0,
     countdown: 3,
     difficulty,
+    courseId: course.id,
     over: false,
   };
 }
@@ -306,7 +383,7 @@ function rank(race: Race) {
 
 function driveBot(race: Race, r: Racer, dt: number): DriveInput {
   const tune = TUNES[race.difficulty];
-  const look = sample(wrap01(r.lapFrac + tune.look));
+  const look = courseById(race.courseId).sample(wrap01(r.lapFrac + tune.look));
   const desired = Math.atan2(-(look.x - r.x), -(look.z - r.z));
   r.wobble += dt * (0.7 + tune.noise);
   const noise = Math.sin(r.wobble * 6.3) * tune.noise * 0.55;
@@ -362,7 +439,8 @@ function integrate(race: Race, r: Racer, input: DriveInput, dt: number, bot: boo
   r.x += fx * r.speed * dt;
   r.z += fz * r.speed * dt;
 
-  const near = nearest(r.x, r.z, r.lapFrac);
+  const course = courseById(race.courseId);
+  const near = nearest(course, r.x, r.z, r.lapFrac);
   const lateral = (r.x - near.p.x) * near.p.rx + (r.z - near.p.z) * near.p.rz;
   if (Math.abs(lateral) > HALF) {
     const sign = Math.sign(lateral);
@@ -380,8 +458,7 @@ function integrate(race: Race, r: Racer, input: DriveInput, dt: number, bot: boo
   const prev = r.lapFrac;
   noteLap(r, prev, near.u, race.time);
 
-  const onPad =
-    ((near.u > 0.2 && near.u < 0.25) || (near.u > 0.7 && near.u < 0.75)) && Math.abs(lateral) < 4.2;
+  const onPad = course.boosts.some(([a, b]) => near.u > a && near.u < b) && Math.abs(lateral) < 4.2;
   if (onPad && r.speed > 6) r.boost = Math.max(r.boost, 0.55);
 
   if (input.useItem) spendItem(race, r);
@@ -414,7 +491,7 @@ export function stepRace(
       if (c.timer <= 0) c.alive = true;
       continue;
     }
-    const p = sample(c.u);
+    const p = courseById(race.courseId).sample(c.u);
     for (const r of race.racers) {
       if (r.item || r.finished) continue;
       if ((r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 3.1 * 3.1) {
@@ -440,7 +517,7 @@ export function stepRace(
     const prev = k.u;
     k.u = wrap01(k.u + step * 0.28);
     if (k.u < prev) k.lap += 1;
-    const p = sample(k.u);
+    const p = courseById(race.courseId).sample(k.u);
     for (const r of race.racers) {
       if (r.id === k.owner || r.spin > 0) continue;
       const ahead = r.lap === k.lap || r.lap === k.lap + 1;
