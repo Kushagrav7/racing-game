@@ -13,13 +13,20 @@ export interface Driver {
 }
 
 export const DRIVERS: Driver[] = [
-  { id: "maya", name: "Maya Chen", blurb: "Balanced. Easiest to drive.", color: 0x2f6f6a, accent: 0xd7efe9, accel: 1, top: 1, turn: 1 },
-  { id: "luis", name: "Luis Ortega", blurb: "High top speed, wide turns.", color: 0x6b4a2a, accent: 0xe7c27a, accel: 0.82, top: 1.14, turn: 0.76 },
-  { id: "jordan", name: "Jordan Blake", blurb: "Fast start, lower top speed.", color: 0x6a3d8a, accent: 0xf0c4ff, accel: 1.24, top: 0.9, turn: 1.06 },
-  { id: "priya", name: "Priya Shah", blurb: "Best in the corners.", color: 0xc47a2c, accent: 0xfff1d2, accel: 0.96, top: 0.93, turn: 1.24 },
-  { id: "sam", name: "Sam Wright", blurb: "Quick, a little loose.", color: 0xc2412d, accent: 0xffd0b0, accel: 1.1, top: 1.02, turn: 0.88 },
-  { id: "alex", name: "Alex Nguyen", blurb: "Steady. Rarely wastes a boost.", color: 0x3d4c6e, accent: 0xd5def0, accel: 0.94, top: 1.07, turn: 0.98 },
+  { id: "bumble", name: "Bumble", blurb: "Balanced. Easiest to drive.", color: 0x14b8a6, accent: 0xffe08a, accel: 1, top: 1, turn: 1 },
+  { id: "brick", name: "Brick", blurb: "High top speed, wide turns.", color: 0xf4a261, accent: 0xfff1d6, accel: 0.82, top: 1.14, turn: 0.76 },
+  { id: "zoomie", name: "Zoomie", blurb: "Fast start, lower top speed.", color: 0x9b5de5, accent: 0xffe66d, accel: 1.24, top: 0.9, turn: 1.06 },
+  { id: "scoot", name: "Scoot", blurb: "Best in the corners.", color: 0xff6b35, accent: 0xffffff, accel: 0.96, top: 0.93, turn: 1.24 },
+  { id: "rascal", name: "Rascal", blurb: "Quick, a little loose.", color: 0xef476f, accent: 0xffd166, accel: 1.1, top: 1.02, turn: 0.88 },
+  { id: "cruiser", name: "Cruiser", blurb: "Holds a line. Rarely wastes a boost.", color: 0x118ab2, accent: 0xcaf0f8, accel: 0.94, top: 1.07, turn: 0.98 },
 ];
+
+export const BOTS = ["Bumper", "Honk", "Ziggy", "Pogo", "Gizmo", "Beep"];
+
+export function cleanName(raw: string): string {
+  const trimmed = raw.replace(/\s+/g, " ").trim().slice(0, 16);
+  return trimmed.length > 0 ? trimmed : "You";
+}
 
 export const LAPS = 3;
 const HALF = 7.4;
@@ -179,20 +186,31 @@ const GRID = [
   { lat: 2.3, du: -0.03 },
 ];
 
-export function createRace(playerId: string, difficulty: Difficulty): Race {
+export function createRace(playerId: string, difficulty: Difficulty, playerName = "You"): Race {
   const player = DRIVERS.find((d) => d.id === playerId) ?? DRIVERS[0];
   const others = DRIVERS.filter((d) => d.id !== player.id);
   const order = [others[0], player, others[1], others[2], others[3], others[4]];
+  const you = cleanName(playerName);
+  const used = new Set([you.toLowerCase()]);
+  let bot = 0;
+  const nextBot = () => {
+    while (bot < BOTS.length && used.has(BOTS[bot].toLowerCase())) bot += 1;
+    const name = BOTS[bot] ?? `Racer ${bot + 1}`;
+    bot += 1;
+    used.add(name.toLowerCase());
+    return name;
+  };
   const racers: Racer[] = order.map((d, i) => {
     const g = GRID[i];
     const u = wrap01(0.035 + g.du);
     const p = sample(u);
+    const isPlayer = d.id === player.id;
     return {
       id: d.id,
-      name: d.name,
+      name: isPlayer ? you : nextBot(),
       color: d.color,
       accent: d.accent,
-      isPlayer: d.id === player.id,
+      isPlayer,
       accel: d.accel,
       top: d.top,
       turn: d.turn,

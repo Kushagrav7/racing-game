@@ -2,16 +2,18 @@
 
 A small original kart racer you play in the browser.
 
-Pick a driver, choose how tough the bots are, and race three laps. Hold Shift to drift and let go for a boost. Crates on the track give you a boost, a rocket, oil, or a shield.
+Type your name, pick a kart, choose how tough the bots are, and race three laps. Hold Shift to drift and let go for a boost. Crates on the track give you a boost, a rocket, oil, or a shield.
 
-## Drivers
+## Karts
 
-- Maya Chen — balanced
-- Luis Ortega — high top speed, wide turns
-- Jordan Blake — fast start, lower top speed
-- Priya Shah — best in the corners
-- Sam Wright — quick, a little loose
-- Alex Nguyen — steady
+- Bumble — balanced
+- Brick — high top speed, wide turns
+- Zoomie — fast start, lower top speed
+- Scoot — best in the corners
+- Rascal — quick, a little loose
+- Cruiser — holds a line
+
+The other racers are Bumper, Honk, Ziggy, Pogo, Gizmo, and Beep.
 
 ## Controls
 
